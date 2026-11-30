@@ -1,0 +1,12 @@
+{
+  "name": "factura-leman",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Devis et factures QR suisses, 100 % dans le navigateur",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "serve": "npx --yes serve -l 4173 .",
+    "code": "node tools/make-code.js"
+  },
+  "license": "UNLICENSED"
+}

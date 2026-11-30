@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="fr-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Factura Léman · Devis et factures QR gratuits pour indépendants en Suisse</title>
+<meta name="description" content="Créez un devis ou une facture avec QR-facture suisse en 2 minutes. Gratuit, sans inscription, vos données restent dans votre navigateur. TVA 8,1 %, arrondi 5 centimes, PDF.">
+<link rel="canonical" href="https://factura-leman.ch/">
+<meta property="og:title" content="Factura Léman · Devis et QR-factures gratuits">
+<meta property="og:description" content="Devis et factures QR suisses en 2 minutes, sans inscription. Vos données ne quittent pas votre navigateur.">
+<meta property="og:type" content="website">
+<link rel="stylesheet" href="style.css">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Factura Léman","applicationCategory":"BusinessApplication","operatingSystem":"Web","inLanguage":"fr-CH","offers":{"@type":"Offer","price":"0","priceCurrency":"CHF"},"description":"Générateur gratuit de devis et de factures avec QR-facture suisse."}
+</script>
+</head>
+<body>
+<header class="site no-print">
+  <div class="brand">Factura <b>Léman</b></div>
+  <nav>
+    <a href="#app">Créer</a>
+    <a href="#faq">FAQ</a>
+    <button type="button" id="btnPro" class="ghost">Pro</button>
+  </nav>
+</header>
+
+<section class="hero no-print">
+  <h1>Devis et factures QR suisses, en 2 minutes</h1>
+  <p>Gratuit, sans inscription. Vos données restent dans votre navigateur, rien n'est envoyé sur un serveur.</p>
+  <ul class="ticks">
+    <li>QR-facture conforme (IBAN et QR-IBAN)</li>
+    <li>TVA 8,1 % · 2,6 % · 3,8 % ou non assujetti</li>
+    <li>Arrondi à 5 centimes, PDF en un clic</li>
+    <li>Devis → facture d'un seul bouton</li>
+  </ul>
+</section>
+
+<main id="app">
+  <form id="editor" class="editor no-print" autocomplete="on" onsubmit="return false">
+    <div class="tabs" role="tablist">
+      <button type="button" data-type="devis" class="tab">Devis</button>
+      <button type="button" data-type="facture" class="tab">Facture</button>
+    </div>
+
+    <fieldset>
+      <legend>Document</legend>
+      <div class="row">
+        <label>Numéro <input name="number" required></label>
+        <label>Date <input name="date" type="date" required></label>
+        <label><span id="dueLabel">Échéance</span> <input name="due" type="date"></label>
+      </div>
+      <label>Objet <input name="subject" placeholder="Rénovation salle de bain, site web, cours…"></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Vous (émetteur) <small>enregistré sur cet appareil</small></legend>
+      <label>Nom / entreprise <input name="s_name" required autocomplete="organization"></label>
+      <div class="row">
+        <label class="grow">Rue <input name="s_street" autocomplete="address-line1"></label>
+        <label class="xs">N° <input name="s_number"></label>
+      </div>
+      <div class="row">
+        <label class="xs">NPA <input name="s_zip" inputmode="numeric" autocomplete="postal-code"></label>
+        <label class="grow">Localité <input name="s_city" autocomplete="address-level2"></label>
+      </div>
+      <div class="row">
+        <label class="grow">E-mail <input name="s_email" type="email" autocomplete="email"></label>
+        <label class="grow">Téléphone <input name="s_phone" type="tel" autocomplete="tel"></label>
+      </div>
+      <div class="row">
+        <label class="grow">IBAN (CH/LI) <input name="s_iban" placeholder="CH.. .... .... .... .... ." spellcheck="false"></label>
+        <label class="grow">N° TVA <input name="s_vat" placeholder="CHE-123.456.789 TVA"></label>
+      </div>
+      <p id="ibanHint" class="hint"></p>
+      <label class="file">Logo <input name="s_logo" type="file" accept="image/png,image/jpeg,image/svg+xml"> <button type="button" id="btnLogoClear" class="link">retirer</button></label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Client</legend>
+      <label>Nom <input name="c_name" list="clientList" autocomplete="off"></label>
+      <datalist id="clientList"></datalist>
+      <div class="row">
+        <label class="grow">Rue <input name="c_street"></label>
+        <label class="xs">N° <input name="c_number"></label>
+      </div>
+      <div class="row">
+        <label class="xs">NPA <input name="c_zip" inputmode="numeric"></label>
+        <label class="grow">Localité <input name="c_city"></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Prestations</legend>
+      <table class="lines">
+        <thead><tr><th>Désignation</th><th>Qté</th><th>Unité</th><th>Prix</th><th></th></tr></thead>
+        <tbody id="lines"></tbody>
+      </table>
+      <button type="button" id="btnAddLine" class="ghost">+ Ligne</button>
+      <div class="row">
+        <label>TVA
+          <select name="vat">
+            <option value="8.1">8,1 % (normal)</option>
+            <option value="2.6">2,6 % (réduit)</option>
+            <option value="3.8">3,8 % (hébergement)</option>
+            <option value="0">Non assujetti</option>
+          </select>
+        </label>
+        <label>Rabais % <input name="discount" type="number" min="0" max="100" step="0.5" value="0"></label>
+        <label>Monnaie
+          <select name="currency"><option>CHF</option><option>EUR</option></select>
+        </label>
+      </div>
+      <label class="check"><input type="checkbox" name="vatIncl"> Prix TTC (TVA incluse)</label>
+    </fieldset>
+
+    <fieldset>
+      <legend>Notes</legend>
+      <textarea name="notes" rows="3" placeholder="Conditions, délai de validité, remerciements…"></textarea>
+    </fieldset>
+
+    <div class="actions">
+      <button type="button" id="btnPrint" class="primary">Télécharger le PDF</button>
+      <button type="button" id="btnToInvoice" class="ghost">Transformer en facture</button>
+      <button type="button" id="btnNew" class="ghost">Nouveau</button>
+    </div>
+    <p class="hint">« Télécharger le PDF » ouvre l'impression : choisissez « Enregistrer au format PDF ».</p>
+
+    <details>
+      <summary>Mes documents</summary>
+      <ul id="history" class="history"></ul>
+      <div class="row">
+        <button type="button" id="btnExport" class="ghost">Sauvegarder (.json)</button>
+        <label class="ghost filebtn">Restaurer <input type="file" id="importFile" accept="application/json"></label>
+      </div>
+    </details>
+  </form>
+
+  <section class="preview-wrap">
+    <article id="doc" class="doc" aria-label="Aperçu du document"></article>
+  </section>
+</main>
+
+<section id="faq" class="faq no-print">
+  <h2>Questions fréquentes</h2>
+  <details><summary>Est-ce vraiment gratuit ?</summary><p>Oui. Devis, factures et QR-factures sont gratuits et illimités. La version Pro retire la mention « Créé avec Factura Léman » en bas du document.</p></details>
+  <details><summary>Où sont stockées mes données ?</summary><p>Uniquement dans votre navigateur (stockage local). Aucun compte, aucun serveur. Pensez à faire une sauvegarde .json de temps en temps.</p></details>
+  <details><summary>La QR-facture est-elle acceptée par les banques ?</summary><p>Le code suit la norme suisse QR-facture (version 2.3, adresses structurées). Avec un IBAN normal la référence est « sans référence » ; avec un QR-IBAN une référence QR est créée automatiquement à partir du numéro de facture. Testez le premier paiement avec votre application bancaire.</p></details>
+  <details><summary>Je ne suis pas assujetti à la TVA, que faire ?</summary><p>Choisissez « Non assujetti » : la TVA disparaît et la mention adéquate est ajoutée. En dessous de CHF 100 000 de chiffre d'affaires annuel, l'assujettissement n'est en général pas obligatoire.</p></details>
+</section>
+
+<footer class="site no-print">
+  <span>Factura Léman · fait à Montreux</span>
+  <a id="mailLink" href="#">Contact</a>
+</footer>
+
+<dialog id="proDialog">
+  <form method="dialog">
+    <h3>Factura Léman Pro</h3>
+    <p>Documents sans la mention « Créé avec Factura Léman ». <b id="proPrice"></b></p>
+    <p><a id="proBuy" class="primary btn" target="_blank" rel="noopener">Acheter</a></p>
+    <label>Code d'activation <input id="proCode" placeholder="FL-XXXX-XXXX-XXXX" spellcheck="false"></label>
+    <p id="proMsg" class="hint"></p>
+    <div class="actions">
+      <button type="button" id="proActivate" class="primary">Activer</button>
+      <button value="close" class="ghost">Fermer</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="config.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="swissqr.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
