@@ -54,7 +54,12 @@ proxy/
 
 ## Безпека ключів
 
-Ключ у полі API key зберігається в `localStorage` і йде з браузера. Так нормально лише для локальних тестів на своїй машині. Для будь-якого публічного розміщення заповніть **Proxy URL** і не вводьте ключі в браузері: тоді ключі живуть лише в secrets воркера. Воркер також перевіряє `ALLOWED_ORIGIN` і ріже `max_tokens` до `MAX_TOKENS_CAP`. Rate-limit на рівні воркера тут не реалізовано. Для публічного доступу додайте Cloudflare Rate Limiting або auth.
+Ключ у полі API key зберігається в `localStorage` і йде з браузера. Так нормально лише для локальних тестів на своїй машині. Для будь-якого публічного розміщення заповніть **Proxy URL** і не вводьте ключі в браузері: тоді ключі живуть лише в secrets воркера. Воркер перевіряє `ALLOWED_ORIGIN`, ріже `max_tokens` до `MAX_TOKENS_CAP` і обмежує `RATE_LIMIT_PER_MIN` запитів на IP (best-effort, у межах одного isolate). Для жорсткого ліміту додайте Cloudflare Rate Limiting rule.
+
+## Деплой
+
+- Фронт: Vercel, проєкт `storyforge-studio` (команда aivellostudio-4202), root directory `storyforge`, гілка з PR #4. Продакшн-URL: https://storyforge-studio-kappa.vercel.app
+- Proxy: Cloudflare Worker, деплоїться вручну (див. нижче), бо потрібні твої ключі.
 
 ## Запуск (Windows, диск D)
 
@@ -78,7 +83,7 @@ npx wrangler login
 npx wrangler secret put OPENROUTER_KEY
 npx wrangler secret put VIDEO_KEY
 npx wrangler secret put VIDEO_ENDPOINT
-# у wrangler.toml задайте ALLOWED_ORIGIN = "https://ваш-домен"
+# у wrangler.toml задайте ALLOWED_ORIGIN = "https://storyforge-studio-kappa.vercel.app"
 npx wrangler deploy
 ```
 
