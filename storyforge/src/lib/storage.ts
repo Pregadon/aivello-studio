@@ -1,4 +1,5 @@
 import type { ProvidersState, SpendEntry } from '../core/types';
+import { DEFAULT_MODEL, RETIRED_MODELS } from '../providers/openrouter';
 
 const KEY = 'storyforge.providers.v1';
 const SPEND = 'storyforge.spend.v1';
@@ -9,10 +10,10 @@ export const DEFAULT_PROVIDERS: ProvidersState = {
   openrouter: {
     apiKey: '',
     baseUrl: 'https://openrouter.ai/api/v1',
-    model: 'google/gemini-2.5-flash',
+    model: DEFAULT_MODEL.id,
     proxyUrl: '',
-    inputPricePerM: 0.3,
-    outputPricePerM: 2.5,
+    inputPricePerM: DEFAULT_MODEL.in,
+    outputPricePerM: DEFAULT_MODEL.out,
     sessionBudgetUsd: 2,
   },
   video: {
@@ -54,9 +55,15 @@ export function loadProviders(): ProvidersState {
   if (!raw) return structuredClone(DEFAULT_PROVIDERS);
   try {
     const p = JSON.parse(raw) as Partial<ProvidersState>;
+    const openrouter = { ...DEFAULT_PROVIDERS.openrouter, ...p.openrouter };
+    if (!openrouter.model || RETIRED_MODELS.has(openrouter.model)) {
+      openrouter.model = DEFAULT_MODEL.id;
+      openrouter.inputPricePerM = DEFAULT_MODEL.in;
+      openrouter.outputPricePerM = DEFAULT_MODEL.out;
+    }
     return {
       forceDemo: p.forceDemo ?? false,
-      openrouter: { ...DEFAULT_PROVIDERS.openrouter, ...p.openrouter },
+      openrouter,
       video: {
         ...DEFAULT_PROVIDERS.video,
         ...p.video,

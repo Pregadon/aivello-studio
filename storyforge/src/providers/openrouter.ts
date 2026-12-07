@@ -5,11 +5,18 @@ import { planTiming, rebuildPrompts, shotFor, uid, type TimingPlan } from '../co
 import { sourceText, sourceTitle } from '../core/mock';
 
 export const MODEL_PRESETS: { id: string; label: string; in: number; out: number; vision: boolean }[] = [
-  { id: 'google/gemini-2.5-flash', label: 'Gemini 2.5 Flash (fast, cheap, vision)', in: 0.3, out: 2.5, vision: true },
-  { id: 'openai/gpt-4o-mini', label: 'GPT-4o mini (cheap, vision)', in: 0.15, out: 0.6, vision: true },
-  { id: 'anthropic/claude-sonnet-4.5', label: 'Claude Sonnet 4.5 (best writing, vision)', in: 3, out: 15, vision: true },
-  { id: 'meta-llama/llama-3.3-70b-instruct', label: 'Llama 3.3 70B (cheap, text only)', in: 0.13, out: 0.4, vision: false },
+  { id: 'google/gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (cheapest Gemini, vision)', in: 1.5, out: 7.5, vision: true },
+  { id: 'google/gemini-4-neon', label: 'Gemini 4 Neon (balanced, vision)', in: 3, out: 15, vision: true },
+  { id: 'google/gemini-4-carbon', label: 'Gemini 4 Carbon (strongest Gemini, vision)', in: 4, out: 20, vision: true },
 ];
+export const DEFAULT_MODEL = MODEL_PRESETS[0];
+/** Моделі, які OpenRouter уже прибрав: збережений вибір із них мігрує на дефолт. */
+export const RETIRED_MODELS = new Set([
+  'google/gemini-2.5-flash',
+  'openai/gpt-4o-mini',
+  'anthropic/claude-sonnet-4.5',
+  'meta-llama/llama-3.3-70b-instruct',
+]);
 // Ціни — орієнтир. Кнопка "Refresh prices" бере актуальні з публічного /models (безкоштовний запит).
 
 const MAX_SOURCE_CHARS = 12000;
@@ -171,4 +178,39 @@ export async function fetchModelPrice(baseUrl: string, model: string) {
     outPerM: Number(m.pricing?.completion ?? 0) * 1_000_000,
     vision: (m.architecture?.input_modalities ?? []).includes('image'),
   };
+}
+
+export type ModelCheck = { id: string; inPerM: number; outPerM: number; vision: boolean; replaced: boolean };
+
+/**
+ * Перевіряє, що модель ще є в публічному /models (безкоштовно).
+ * Якщо зникла: дефолт, інакше найдешевша Gemini з vision, інакше перша модель з vision.
+ */
+export async function ensureModelAvailable(baseUrl: string, model: string): Promise<ModelCheck | null> {
+  let list: any[];
+  try {
+    const res = await fetch(`${baseUrl.replace(/\/$/, '')}/models`);
+    if (!res.ok) return null;
+    list = (await res.json())?.data ?? [];
+  } catch {
+    return null; // офлайн / CORS: нічого не міняємо
+  }
+  if (!list.length) return null;
+  const info = (m: any, replaced: boolean): ModelCheck => ({
+    id: m.id,
+    inPerM: Number(m.pricing?.prompt ?? 0) * 1_000_000,
+    outPerM: Number(m.pricing?.completion ?? 0) * 1_000_000,
+    vision: (m.architecture?.input_modalities ?? []).includes('image'),
+    replaced,
+  });
+  const hit = list.find((m) => m.id === model);
+  if (hit) return info(hit, false);
+  const vision = (m: any) => (m.architecture?.input_modalities ?? []).includes('image');
+  const price = (m: any) => Number(m.pricing?.prompt ?? 0) + Number(m.pricing?.completion ?? 0);
+  const real = list.filter((m) => !String(m.id).startsWith('~') && !String(m.id).endsWith(':batch') && !String(m.id).endsWith(':free') && price(m) > 0);
+  const pick =
+    MODEL_PRESETS.map((p) => real.find((m) => m.id === p.id)).find(Boolean) ??
+    real.filter((m) => String(m.id).startsWith('google/gemini') && vision(m)).sort((a, b) => price(a) - price(b))[0] ??
+    real.filter(vision).sort((a, b) => price(a) - price(b))[0];
+  return pick ? info(pick, true) : null;
 }

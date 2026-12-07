@@ -6,7 +6,7 @@ import { QUALITY } from './core/quality';
 import { planTiming, rebuildPrompts, retime } from './core/storyboard';
 import { mockStoryboard, sourceText } from './core/mock';
 import { estimateScriptCost, estimateVideoCost, fmtUsd } from './core/cost';
-import { buildUserPrompt, generateStoryboardLLM } from './providers/openrouter';
+import { buildUserPrompt, ensureModelAvailable, generateStoryboardLLM } from './providers/openrouter';
 import { renderSceneLive, renderSceneMock } from './providers/video';
 import { clearProviders, DEFAULT_PROVIDERS, loadProject, loadProviders, loadSpend, saveProject, saveProviders, saveSpend } from './lib/storage';
 import { SourcePanel } from './components/SourcePanel';
@@ -65,6 +65,19 @@ export default function App() {
   // ---- persistence ----
   useEffect(() => saveProviders(providers), [providers]);
   useEffect(() => saveSpend(spend), [spend]);
+  // Якщо збережена модель зникла з OpenRouter — тихо переходимо на доступну (безкоштовний /models).
+  useEffect(() => {
+    if (!scriptLive) return;
+    let alive = true;
+    ensureModelAvailable(or.baseUrl, or.model).then((r) => {
+      if (!alive || !r) return;
+      if (r.replaced || Math.abs(r.inPerM - or.inputPricePerM) > 1e-9 || Math.abs(r.outPerM - or.outputPricePerM) > 1e-9) {
+        setProviders((p) => ({ ...p, openrouter: { ...p.openrouter, model: r.id, inputPricePerM: r.inPerM, outputPricePerM: r.outPerM } }));
+        if (r.replaced) setError(`Model ${or.model} is no longer on OpenRouter. Switched to ${r.id}.`);
+      }
+    });
+    return () => { alive = false; };
+  }, [scriptLive, or.baseUrl, or.model]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const t = setTimeout(() => {
       const img = refImg && refImg.dataUrl.length < 1_500_000 ? refImg : null;
