@@ -1,4 +1,8 @@
+import { readFile } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { extname, join } from 'node:path';
+import { RateLimiter } from './rate-limit.ts';
+import type { RateRule } from './rate-limit.ts';
 import {
   AttentionError,
   AuthError,
@@ -30,7 +34,33 @@ export interface HttpOptions {
   world: World;
   stripeWebhookSecret?: string;
   log?: (msg: string) => void;
+  // Тека зі статичним вебзастосунком; не задано — віддаємо лише API.
+  webDir?: string;
+  // Брати IP клієнта з X-Forwarded-For (лише за довіреним балансувальником).
+  trustProxy?: boolean;
+  // Ліміти: загальний на всі запити і окремий на реєстрації. null вимикає.
+  rateLimit?: RateRule | null;
+  registerLimit?: RateRule | null;
 }
+
+export const DEFAULT_RATE: RateRule = { burst: 60, perMinute: 120 };
+export const DEFAULT_REGISTER_RATE: RateRule = { burst: 3, perMinute: 2 };
+
+const STATIC_TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json',
+};
+
+// Застосунок без зовнішніх скриптів: CSP забороняє все, крім власного походження.
+const HTML_HEADERS = {
+  'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+};
 
 class HttpError extends Error {
   status: number;
@@ -187,10 +217,45 @@ export function createHandler(o: HttpOptions) {
     }],
   ];
 
+  const general = o.rateLimit === null ? undefined : new RateLimiter(o.rateLimit ?? DEFAULT_RATE);
+  const registrations = o.registerLimit === null ? undefined : new RateLimiter(o.registerLimit ?? DEFAULT_REGISTER_RATE);
+  const clientIp = (req: IncomingMessage) => {
+    const fwd = o.trustProxy ? String(req.headers['x-forwarded-for'] ?? '').split(',')[0].trim() : '';
+    return fwd || req.socket.remoteAddress || 'unknown';
+  };
+
+  async function serveStatic(pathname: string, res: ServerResponse, head: boolean): Promise<boolean> {
+    if (!o.webDir) return false;
+    const name = pathname === '/' ? 'index.html' : pathname.slice(1);
+    // Лише плоскі імена файлів: жодних «..» чи підтек.
+    if (!/^[a-z0-9-]+\.[a-z]+$/.test(name) || !STATIC_TYPES[extname(name)]) return false;
+    let data: Buffer;
+    try {
+      data = await readFile(join(o.webDir, name));
+    } catch {
+      return false;
+    }
+    res.writeHead(200, { 'content-type': STATIC_TYPES[extname(name)], 'cache-control': 'no-cache', ...HTML_HEADERS });
+    res.end(head ? undefined : data);
+    return true;
+  }
+
   return async (req: IncomingMessage, res: ServerResponse): Promise<void> => {
     const url = new URL(req.url ?? '/', 'http://localhost');
+    if ((req.method === 'GET' || req.method === 'HEAD') && !url.pathname.startsWith('/v1/') && url.pathname !== '/healthz' && (await serveStatic(url.pathname, res, req.method === 'HEAD'))) return;
     let status = 404;
     let payload: unknown = { error: 'Немає такого шляху' };
+    const ip = clientIp(req);
+    // Вебхук Stripe не обмежуємо: він підписаний і приходить з адрес Stripe.
+    const limited = url.pathname !== '/v1/stripe/webhook' && (
+      (general && !general.take(ip)) ||
+      (registrations && req.method === 'POST' && url.pathname === '/v1/embassies' && !registrations.take(ip))
+    );
+    if (limited) {
+      res.writeHead(429, { 'content-type': 'application/json; charset=utf-8', 'retry-after': '30' });
+      res.end(JSON.stringify({ error: 'Забагато запитів, спробуй за хвилину' }));
+      return;
+    }
     try {
       const route = routes.find(([m, re]) => m === req.method && re.test(url.pathname));
       if (route) {

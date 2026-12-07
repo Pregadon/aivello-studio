@@ -1,5 +1,6 @@
 // Запуск: DATABASE_URL=… POSOL_MASTER_KEY=… STRIPE_SECRET_KEY=… STRIPE_WEBHOOK_SECRET=… npm start
 import { createServer } from 'node:http';
+import { fileURLToPath } from 'node:url';
 import { StripeCheckout } from '../../core/src/index.ts';
 import { ClaudeBrain } from './claude-brain.ts';
 import { createHandler } from './http.ts';
@@ -37,7 +38,13 @@ const brain = brainKind === 'claude' ? new ClaudeBrain({ model: env.POSOL_MODEL 
 console.log(brain ? `Мозок послів: Claude (${brain.model})` : 'Мозок послів: простий алгоритм торгу');
 
 const world = await World.open({ store, vault: new Vault(env.POSOL_MASTER_KEY), checkout, brain });
-const server = createServer(createHandler({ world, stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET }));
+const server = createServer(createHandler({
+  world,
+  stripeWebhookSecret: env.STRIPE_WEBHOOK_SECRET,
+  webDir: fileURLToPath(new URL('../web/', import.meta.url)),
+  // Render, Fly, Railway та інші ставлять сервер за балансувальник: тоді IP клієнта в X-Forwarded-For.
+  trustProxy: env.TRUST_PROXY === '1',
+}));
 const port = Number(env.PORT ?? 8080);
 server.listen(port, () => console.log(`Посол слухає на :${port}, посольств: ${world.embassies.size}`));
 

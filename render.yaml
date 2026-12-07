@@ -1,0 +1,23 @@
+# Render Blueprint: вебсервіс + PostgreSQL. Секрети вносяться в панелі Render, не тут.
+services:
+  - type: web
+    name: posol
+    runtime: docker
+    plan: starter
+    healthCheckPath: /healthz
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: posol-db
+          property: connectionString
+      - key: POSOL_MASTER_KEY
+        sync: false
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+databases:
+  - name: posol-db
+    plan: basic-256mb

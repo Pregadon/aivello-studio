@@ -3,6 +3,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { HumanDevice, StripeCheckout, exportPublicKey } from '../../core/src/index.ts';
 import type { Brain } from '../../core/src/index.ts';
+import type { HttpOptions } from '../src/http.ts';
 import { createHandler } from '../src/http.ts';
 import { MemoryStore } from '../src/store.ts';
 import type { Store } from '../src/store.ts';
@@ -24,11 +25,11 @@ export function fakeStripe() {
   return { provider, calls };
 }
 
-export async function startServer(store: Store = new MemoryStore(), o: { brain?: Brain } = {}) {
+export async function startServer(store: Store = new MemoryStore(), o: { brain?: Brain; http?: Partial<HttpOptions> } = {}) {
   const stripe = fakeStripe();
   const world = await World.open({ store, vault: new Vault(MASTER_KEY), checkout: stripe.provider, brain: o.brain });
   const logs: string[] = [];
-  const server = createServer(createHandler({ world, stripeWebhookSecret: WEBHOOK_SECRET, log: (m) => logs.push(m) }));
+  const server = createServer(createHandler({ world, stripeWebhookSecret: WEBHOOK_SECRET, log: (m) => logs.push(m), rateLimit: null, registerLimit: null, ...o.http }));
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
@@ -49,7 +50,7 @@ export async function startServer(store: Store = new MemoryStore(), o: { brain?:
   }
 
   const close = () => new Promise<void>((r) => server.close(() => r()));
-  return { world, store, stripe, call, webhook, close, logs };
+  return { world, store, stripe, call, webhook, close, logs, base };
 }
 
 // Людина з телефоном: підписує команди й токени читання.
