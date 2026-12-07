@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main, posol-core]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: posol_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/posol_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: core
+        working-directory: core
+        run: |
+          npm ci
+          npx tsc
+          node --test --test-timeout=30000 test/*.test.ts
+      - name: server
+        working-directory: server
+        run: |
+          npm ci
+          npx tsc
+          node --test --test-timeout=60000 test/*.test.ts
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: build and smoke test
+        run: |
+          docker build -t posol .
+          docker run -d --name posol -p 8080:8080 -e POSOL_MASTER_KEY=$(openssl rand -hex 32) posol
+          for i in $(seq 1 20); do curl -fs localhost:8080/healthz && break; sleep 1; done
+          curl -fs localhost:8080/ | grep -q '<title>Посол</title>'
+          docker logs posol

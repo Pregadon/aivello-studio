@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>Посол</title>
+<link rel="icon" href="icon.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="app.js"></script>
+</head>
+<body>
+<div class="page">
+  <div class="app" id="app">
+    <header class="top">
+      <span class="brand">Посол</span>
+      <span class="status" id="status"><span class="dot"></span><span id="status-text">…</span></span>
+      <button class="quietbtn" id="quiet" hidden>Тиша</button>
+    </header>
+    <div class="banner" id="banner" hidden></div>
+    <main id="main"><p class="empty">Завантаження…</p></main>
+    <nav class="tabs" id="tabs" hidden>
+      <button data-tab="home" aria-current="page">Депеша</button>
+      <button data-tab="market">Ринок</button>
+      <button data-tab="shop">Магазин</button>
+      <button data-tab="mandate">Мандат</button>
+      <button data-tab="journal">Журнал</button>
+    </nav>
+  </div>
+  <p class="note">Ключ, яким ти підписуєш рішення, живе лише в цьому браузері. Сервер його не бачить.</p>
+</div>
+</body>
+</html>
