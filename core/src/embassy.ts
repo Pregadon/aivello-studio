@@ -17,6 +17,8 @@ import { StripeError, receiptFromCheckoutEvent, verifyStripeWebhook } from './st
 import type { CheckoutProvider } from './stripe.ts';
 import type { Decision, Intent, Mandate, PolicyContext } from './types.ts';
 
+const MAX_PENDING_CHECKOUTS = 5;
+
 // Дія посла як дані, а не замикання: її можна зберегти в базі й виконати після перезапуску.
 export type Action =
   | { kind: 'none' }
@@ -108,8 +110,9 @@ export class Embassy implements Endpoint {
   shop: Shop;
   payments?: PaymentGateway;
   checkout?: CheckoutProvider;
-  // Сесія Stripe Checkout, яку чекаємо після підпису людини.
-  pendingCheckout?: string;
+  // Сесії Stripe Checkout, які чекаємо після підпису людини. Кілька, бо людина може
+  // відкрити оплату вдруге, а заплатити в першій вкладці: така оплата теж має спрацювати.
+  pendingCheckouts: string[] = [];
   threadProducts = new Map<string, string>();
   threadGoals = new Map<string, DealGoal>();
   threads = new Map<string, Thread>();
@@ -360,7 +363,7 @@ export class Embassy implements Endpoint {
       // Ключ з підпису людини: повтор того самого рішення не відкриє другу оплату.
       idempotencyKey: `shop-publish-${createHash('sha256').update(signed.sig).digest('hex')}`,
     });
-    this.pendingCheckout = session.id;
+    this.pendingCheckouts = [...this.pendingCheckouts.filter((id) => id !== session.id), session.id].slice(-MAX_PENDING_CHECKOUTS);
     note(`Відкрито оплату публікації: $${PUBLISH_FEE.amountCents / 100}`);
     return session.url;
   }
@@ -369,9 +372,9 @@ export class Embassy implements Endpoint {
   completeShopCheckout(receipt: Receipt & { sessionId: string }): void {
     if (receipt.embassy !== this.id) throw new ShopError('Оплата належить іншому посольству');
     if (this.shop.receipt?.id === receipt.id) return; // Stripe може надіслати подію повторно.
-    if (!this.pendingCheckout || receipt.sessionId !== this.pendingCheckout) throw new ShopError('Невідома сесія оплати');
+    if (!this.pendingCheckouts.includes(receipt.sessionId)) throw new ShopError('Невідома сесія оплати');
     this.shop.publish(receipt);
-    this.pendingCheckout = undefined;
+    this.pendingCheckouts = [];
     this.net.listShop(this.id, this.shop);
     this.journal.record({
       actor: 'system',

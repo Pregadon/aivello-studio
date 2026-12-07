@@ -34,6 +34,8 @@ export interface EmbassyState {
   quiet: boolean;
   trusted: string[];
   shop: { status: ShopStatus; profile?: ShopProfile; products: Product[]; receipt?: Receipt; seq: number };
+  pendingCheckouts?: string[];
+  // Старий формат стану (одна сесія); читаємо для сумісності.
   pendingCheckout?: string;
   sellerGoals: [string, DealGoal][];
   threadProducts: [string, string][];
@@ -73,7 +75,7 @@ export function snapshotEmbassy(e: Embassy): EmbassyState {
       receipt: e.shop.receipt,
       seq: e.shop.seq,
     },
-    pendingCheckout: e.pendingCheckout,
+    pendingCheckouts: e.pendingCheckouts,
     sellerGoals: [...e.sellerGoals],
     threadProducts: [...e.threadProducts],
     threadGoals: [...e.threadGoals],
@@ -108,7 +110,7 @@ export function restoreEmbassy(raw: EmbassyState, o: RestoreOptions): Embassy {
   e.shop.receipt = s.shop.receipt;
   e.shop.seq = s.shop.seq;
   if (e.shop.status === 'published') o.net.listShop(e.id, e.shop);
-  e.pendingCheckout = s.pendingCheckout;
+  e.pendingCheckouts = s.pendingCheckouts ?? (s.pendingCheckout ? [s.pendingCheckout] : []);
 
   e.sellerGoals = new Map(s.sellerGoals);
   e.threadProducts = new Map(s.threadProducts);

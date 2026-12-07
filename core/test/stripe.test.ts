@@ -37,7 +37,8 @@ function fakeStripe() {
   const calls: { url: string; headers: Record<string, string>; body: URLSearchParams }[] = [];
   const fetchImpl = async (url: string, init: { method: string; headers: Record<string, string>; body: string }) => {
     calls.push({ url, headers: init.headers, body: new URLSearchParams(init.body) });
-    return { ok: true, status: 200, json: async () => ({ id: 'cs_test_123', url: 'https://checkout.stripe.com/c/pay/cs_test_123' }) };
+    const id = `cs_test_${122 + calls.length}`;
+    return { ok: true, status: 200, json: async () => ({ id, url: `https://checkout.stripe.com/c/pay/${id}` }) };
   };
   return { calls, provider: new StripeCheckout('sk_test_abc', fetchImpl) };
 }
@@ -60,7 +61,7 @@ test('Stripe: сесія оплати створюється на $5 з дани
   const { stripe, olia, checkout } = await readyShop();
   const url = await checkout();
   assert.equal(url, 'https://checkout.stripe.com/c/pay/cs_test_123');
-  assert.equal(olia.pendingCheckout, 'cs_test_123');
+  assert.deepEqual(olia.pendingCheckouts, ['cs_test_123']);
   assert.equal(olia.shop.status, 'draft');
 
   const [call] = stripe.calls;
@@ -106,6 +107,36 @@ test('Stripe: оплата за чужу сесію або меншу суму �
   const cheap = paidEvent('cs_test_123', 'olia', 100);
   assert.throws(() => handleStripeWebhook(cheap, sign(cheap, now), SECRET, find, now), ShopError);
   assert.equal(olia.shop.status, 'draft');
+});
+
+test('Stripe: оплата в першій із двох відкритих сесій теж публікує магазин', async () => {
+  const { olia, phone } = await readyShop();
+  const open = (n: string) =>
+    olia.startShopCheckout(phone.sign({ embassy: 'olia', op: 'checkout', successUrl: `https://posol.app/ok?${n}`, cancelUrl: 'https://posol.app/cancel' }));
+  await open('1');
+  await open('2');
+  assert.deepEqual(olia.pendingCheckouts, ['cs_test_123', 'cs_test_124']);
+  const now = 1_790_000_100;
+  const body = paidEvent('cs_test_123', 'olia');
+  assert.equal(handleStripeWebhook(body, sign(body, now), SECRET, () => olia, now), 'published');
+  assert.deepEqual(olia.pendingCheckouts, []);
+});
+
+test('Stripe: відкладена оплата публікує магазин лише після async_payment_succeeded', async () => {
+  const { olia, checkout } = await readyShop();
+  await checkout();
+  const now = 1_790_000_100;
+  const pending = JSON.parse(paidEvent('cs_test_123', 'olia'));
+  pending.data.object.payment_status = 'unpaid';
+  const first = JSON.stringify(pending);
+  assert.equal(handleStripeWebhook(first, sign(first, now), SECRET, () => olia, now), 'ignored');
+  assert.equal(olia.shop.status, 'draft');
+
+  const done = JSON.parse(paidEvent('cs_test_123', 'olia'));
+  done.id = 'evt_2';
+  done.type = 'checkout.session.async_payment_succeeded';
+  const second = JSON.stringify(done);
+  assert.equal(handleStripeWebhook(second, sign(second, now), SECRET, () => olia, now), 'published');
 });
 
 test('Stripe: інші події та неоплачені сесії ігноруються', async () => {

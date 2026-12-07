@@ -110,9 +110,13 @@ export function verifyStripeWebhook(
   return JSON.parse(rawBody) as StripeEvent;
 }
 
+// Події, після яких сесія Checkout може бути оплачена. Відкладені методи (банківський
+// переказ тощо) спершу дають completed з payment_status 'unpaid', а гроші — окремою подією.
+const PAID_EVENTS = new Set(['checkout.session.completed', 'checkout.session.async_payment_succeeded']);
+
 // Перетворює оплачену сесію Checkout на чек для магазину. Інші події ігнорує.
 export function receiptFromCheckoutEvent(event: StripeEvent): (Receipt & { sessionId: string }) | undefined {
-  if (event.type !== 'checkout.session.completed') return undefined;
+  if (!PAID_EVENTS.has(event.type)) return undefined;
   const s = event.data.object as {
     id?: string;
     payment_status?: string;
