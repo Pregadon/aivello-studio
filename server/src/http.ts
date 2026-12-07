@@ -126,7 +126,7 @@ function publicShop(e: Embassy) {
   return {
     status: e.shop.status,
     profile: e.shop.profile,
-    products: [...e.shop.products.values()].map(({ minPriceUAH: _hidden, ...p }) => p),
+    products: [...e.shop.products.values()].map(({ minPriceCHF: _hidden, ...p }) => p),
     feePaid: e.shop.feePaid,
     missing: e.shop.missing(),
   };
@@ -152,7 +152,7 @@ export function createHandler(o: HttpOptions) {
 
     // Мінімальну ціну продавця покупцям не показуємо: інакше торг втрачає сенс.
     ['GET', /^\/v1\/catalog$/, async (_req, _p, url) => [200, {
-      results: world.net.searchProducts(url.searchParams.get('q') ?? '').map(({ product: { minPriceUAH: _hidden, ...product }, ...r }) => ({ ...r, product })),
+      results: world.net.searchProducts(url.searchParams.get('q') ?? '').map(({ product: { minPriceCHF: _hidden, ...product }, ...r }) => ({ ...r, product })),
     }]],
 
     ['POST', /^\/v1\/embassies$/, async (req) => {

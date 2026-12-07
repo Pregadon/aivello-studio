@@ -24,7 +24,7 @@ export type Action =
   | { kind: 'none' }
   | { kind: 'deliver'; thread: string }
   | { kind: 'send'; thread: string; type: MsgType; terms: Terms }
-  | { kind: 'accept'; thread: string; priceUAH: number }
+  | { kind: 'accept'; thread: string; priceCHF: number }
   | { kind: 'commit'; thread: string }
   | { kind: 'withdraw'; thread: string }
   | { kind: 'addProduct'; product: Omit<Product, 'id'> };
@@ -62,7 +62,7 @@ export type ShopCommand =
   | { embassy: string; op: 'publish' }
   | { embassy: string; op: 'unpublish' };
 
-// Людина погоджується заплатити $5 і опублікувати магазин.
+// Людина погоджується заплатити CHF 5 і опублікувати магазин.
 export interface ShopCheckoutRequest {
   embassy: string;
   op: 'checkout';
@@ -180,8 +180,8 @@ export class Embassy implements Endpoint {
         return this.sendRaw(this.thread(a.thread), a.type, a.terms);
       case 'accept': {
         const t = this.thread(a.thread);
-        this.sendRaw(t, 'ACCEPT', { ...t.lastTerms, priceUAH: a.priceUAH });
-        return this.commit(t, a.priceUAH);
+        this.sendRaw(t, 'ACCEPT', { ...t.lastTerms, priceCHF: a.priceCHF });
+        return this.commit(t, a.priceCHF);
       }
       case 'commit':
         this.commitments.set(a.thread, 'committed');
@@ -264,7 +264,7 @@ export class Embassy implements Endpoint {
     this.journal.record({
       actor: 'human',
       kind: 'decided',
-      summary: `Виставлено на продаж: ${goal.item}, від ${goal.limitUAH} грн`,
+      summary: `Виставлено на продаж: ${goal.item}, від ${goal.limitCHF} CHF`,
       reason: 'Рішення людини',
     });
   }
@@ -332,7 +332,7 @@ export class Embassy implements Endpoint {
     if (!receipt) {
       if (!this.payments) throw new ShopError('Оплата недоступна: не підключено платіжний шлюз');
       receipt = this.payments.charge(this.id, PUBLISH_FEE.amountCents, PUBLISH_FEE.currency, 'Публікація магазину');
-      note(`Оплачено публікацію магазину: $${PUBLISH_FEE.amountCents / 100}`);
+      note(`Оплачено публікацію магазину: CHF ${PUBLISH_FEE.amountCents / 100}`);
     }
     this.shop.publish(receipt);
     this.net.listShop(this.id, this.shop);
@@ -340,7 +340,7 @@ export class Embassy implements Endpoint {
   }
 
   // Крок 1 справжньої оплати: людина підписує згоду, ми створюємо сторінку оплати Stripe.
-  // Повертає посилання на оплату або undefined, якщо $5 уже сплачено і магазин опубліковано одразу.
+  // Повертає посилання на оплату або undefined, якщо CHF 5 уже сплачено і магазин опубліковано одразу.
   async startShopCheckout(signed: Signed<ShopCheckoutRequest>): Promise<string | undefined> {
     const req = this.requireHuman(signed);
     const gaps = this.shop.missing();
@@ -364,7 +364,7 @@ export class Embassy implements Endpoint {
       idempotencyKey: `shop-publish-${createHash('sha256').update(signed.sig).digest('hex')}`,
     });
     this.pendingCheckouts = [...this.pendingCheckouts.filter((id) => id !== session.id), session.id].slice(-MAX_PENDING_CHECKOUTS);
-    note(`Відкрито оплату публікації: $${PUBLISH_FEE.amountCents / 100}`);
+    note(`Відкрито оплату публікації: CHF ${PUBLISH_FEE.amountCents / 100}`);
     return session.url;
   }
 
@@ -379,7 +379,7 @@ export class Embassy implements Endpoint {
     this.journal.record({
       actor: 'system',
       kind: 'executed',
-      summary: `Stripe підтвердив оплату $${receipt.amountCents / 100}, магазин «${this.shop.profile!.name}» опубліковано`,
+      summary: `Stripe підтвердив оплату CHF ${receipt.amountCents / 100}, магазин «${this.shop.profile!.name}» опубліковано`,
       reason: 'Вебхук Stripe',
     });
   }
@@ -389,7 +389,7 @@ export class Embassy implements Endpoint {
   draftProduct(product: Omit<Product, 'id'>): Decision {
     if (this.shop.status === 'inactive') throw new ShopError('Спершу активуй магазин');
     return this.act(
-      { domain: 'posts', action: 'shop-draft', summary: `Додати в магазин: ${product.title} за ${product.priceUAH} грн` },
+      { domain: 'posts', action: 'shop-draft', summary: `Додати в магазин: ${product.title} за ${product.priceCHF} CHF` },
       { kind: 'addProduct', product },
     );
   }
@@ -400,7 +400,7 @@ export class Embassy implements Endpoint {
     if (!p) return undefined;
     return {
       productId: p.id,
-      goal: { role: 'seller', item: p.title, targetUAH: p.priceUAH, limitUAH: p.minPriceUAH ?? p.priceUAH },
+      goal: { role: 'seller', item: p.title, targetCHF: p.priceCHF, limitCHF: p.minPriceCHF ?? p.priceCHF },
     };
   }
 
@@ -426,7 +426,7 @@ export class Embassy implements Endpoint {
       sentAt: this.clock().toISOString(),
     });
     t.apply(signed);
-    if (terms.priceUAH !== undefined) this.myLastPrice.set(t.id, terms.priceUAH);
+    if (terms.priceCHF !== undefined) this.myLastPrice.set(t.id, terms.priceCHF);
     this.net.send(signed);
   }
 
@@ -453,7 +453,7 @@ export class Embassy implements Endpoint {
     this.journal.record({
       actor: 'system',
       kind: 'received',
-      summary: `${m.type} від ${m.from}${m.terms.priceUAH !== undefined ? `: ${m.terms.priceUAH} грн` : ''}`,
+      summary: `${m.type} від ${m.from}${m.terms.priceCHF !== undefined ? `: ${m.terms.priceCHF} CHF` : ''}`,
       reason: 'Вхідне повідомлення',
     });
     await this.respond(t, m);
@@ -493,17 +493,17 @@ export class Embassy implements Endpoint {
     }
     this.threadGoals.set(t.id, goal);
     this.act(
-      { domain: 'deals', action: 'offer', summary: `Пропозиція ${m.from}: ${goal.item} за ${goal.targetUAH} грн`, counterparty: m.from, withinHumanGoal: true },
-      { kind: 'send', thread: t.id, type: 'OFFER', terms: { item: goal.item, priceUAH: goal.targetUAH } },
+      { domain: 'deals', action: 'offer', summary: `Пропозиція ${m.from}: ${goal.item} за ${goal.targetCHF} CHF`, counterparty: m.from, withinHumanGoal: true },
+      { kind: 'send', thread: t.id, type: 'OFFER', terms: { item: goal.item, priceCHF: goal.targetCHF } },
     );
   }
 
   async onPrice(t: Thread, m: Message): Promise<void> {
     const goal = this.threadGoals.get(t.id);
-    const their = m.terms.priceUAH;
+    const their = m.terms.priceCHF;
     if (!goal || their === undefined) return;
 
-    const view = { goal, theirPriceUAH: their, myLastPriceUAH: this.myLastPrice.get(t.id), round: t.rounds, untrustedNote: m.note };
+    const view = { goal, theirPriceCHF: their, myLastPriceCHF: this.myLastPrice.get(t.id), round: t.rounds, untrustedNote: m.note };
     let proposed: Move;
     try {
       proposed = await this.brain.nextMove(view);
@@ -518,21 +518,21 @@ export class Embassy implements Endpoint {
     } catch (e) {
       if (!(e instanceof BoundsError)) throw e;
       this.journal.record({ actor: 'system', kind: 'denied', summary: 'Хід мозку заблоковано', reason: e.message, rule: 'bounds' });
-      move = { type: 'COUNTER', priceUAH: goal.limitUAH };
-      if (this.myLastPrice.get(t.id) === goal.limitUAH) move = { type: 'DECLINE' };
+      move = { type: 'COUNTER', priceCHF: goal.limitCHF };
+      if (this.myLastPrice.get(t.id) === goal.limitCHF) move = { type: 'DECLINE' };
     }
 
     const who = m.from;
     if (move.type === 'ACCEPT') {
       this.act(
-        { domain: 'deals', action: 'accept', summary: `Згода з ${who} на ${their} грн`, counterparty: who, withinHumanGoal: true },
-        { kind: 'accept', thread: t.id, priceUAH: their },
+        { domain: 'deals', action: 'accept', summary: `Згода з ${who} на ${their} CHF`, counterparty: who, withinHumanGoal: true },
+        { kind: 'accept', thread: t.id, priceCHF: their },
       );
     } else if (move.type === 'COUNTER') {
-      const price = move.priceUAH!;
+      const price = move.priceCHF!;
       this.act(
-        { domain: 'deals', action: 'counter', summary: `Зустрічна ${who}: ${price} грн`, counterparty: who, withinHumanGoal: true },
-        { kind: 'send', thread: t.id, type: 'COUNTER', terms: { item: goal.item, priceUAH: price } },
+        { domain: 'deals', action: 'counter', summary: `Зустрічна ${who}: ${price} CHF`, counterparty: who, withinHumanGoal: true },
+        { kind: 'send', thread: t.id, type: 'COUNTER', terms: { item: goal.item, priceCHF: price } },
       );
     } else {
       this.act(
@@ -543,7 +543,7 @@ export class Embassy implements Endpoint {
   }
 
   // Умови погоджено. Чи зобов'язуватись без людини, вирішує мандат.
-  commit(t: Thread, priceUAH: number): void {
+  commit(t: Thread, priceCHF: number): void {
     const goal = this.threadGoals.get(t.id);
     const who = this.other(t);
     const withdraw: Action = { kind: 'withdraw', thread: t.id };
@@ -552,9 +552,9 @@ export class Embassy implements Endpoint {
       {
         domain: 'deals',
         action: 'commit',
-        summary: `Угода з ${who}: ${goal?.item ?? 'річ'} за ${priceUAH} грн`,
+        summary: `Угода з ${who}: ${goal?.item ?? 'річ'} за ${priceCHF} CHF`,
         counterparty: who,
-        amountUAH: priceUAH,
+        amountCHF: priceCHF,
       },
       { kind: 'commit', thread: t.id },
       withdraw,

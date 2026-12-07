@@ -7,7 +7,7 @@ import { Person, paidEvent, startServer } from './helpers.ts';
 const shopSteps = (olia: Person) => [
   olia.sign({ op: 'activate' }),
   olia.sign({ op: 'profile', profile: { name: 'Олина майстерня', description: 'Сумки і рюкзаки зі шкіри' } }),
-  olia.sign({ op: 'add', product: { title: 'Рюкзак', description: 'Шкіра, ручна робота', priceUAH: 3200, minPriceUAH: 2900, stock: 2 } }),
+  olia.sign({ op: 'add', product: { title: 'Рюкзак', description: 'Шкіра, ручна робота', priceCHF: 3200, minPriceCHF: 2900, stock: 2 } }),
 ];
 
 test('реєстрація: ключ людини доводить себе підписом, читання лише з її підписом', async () => {
@@ -65,7 +65,7 @@ test('магазин: оплата через Stripe, вебхук публік�
 
   const found = (await s.call('GET', '/v1/catalog?q=рюкзак')).body.results;
   assert.equal(found.length, 1);
-  assert.equal(found[0].product.minPriceUAH, undefined);
+  assert.equal(found[0].product.minPriceCHF, undefined);
   await s.close();
 
   // Новий процес з тією ж базою.
@@ -104,9 +104,9 @@ test('торг між послами через API: рішення продав
   const marko = new Person('marko', 'Марко');
   await s.call('POST', '/v1/embassies', serhii.register());
   await s.call('POST', '/v1/embassies', marko.register());
-  await s.call('POST', '/v1/embassies/marko/mandate', marko.sign({ domain: 'deals', rule: { level: 2, maxAmountUAH: 20000 } }));
-  assert.equal((await s.call('POST', '/v1/embassies/serhii/sell', serhii.sign({ goal: { role: 'seller', item: 'bike', targetUAH: 15500, limitUAH: 14500 } }))).status, 200);
-  const buy = await s.call('POST', '/v1/embassies/marko/buy', marko.sign({ seller: 'serhii', goal: { role: 'buyer', item: 'bike', targetUAH: 14000, limitUAH: 15000 } }));
+  await s.call('POST', '/v1/embassies/marko/mandate', marko.sign({ domain: 'deals', rule: { level: 2, maxAmountCHF: 20000 } }));
+  assert.equal((await s.call('POST', '/v1/embassies/serhii/sell', serhii.sign({ goal: { role: 'seller', item: 'bike', targetCHF: 15500, limitCHF: 14500 } }))).status, 200);
+  const buy = await s.call('POST', '/v1/embassies/marko/buy', marko.sign({ seller: 'serhii', goal: { role: 'buyer', item: 'bike', targetCHF: 14000, limitCHF: 15000 } }));
   assert.equal(buy.status, 200, JSON.stringify(buy.body));
   const thread = buy.body.thread;
   await s.close();

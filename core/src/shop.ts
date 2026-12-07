@@ -1,7 +1,7 @@
 // Вбудований магазин. Є в кожному посольстві з коробки, але вимкнений:
 // людина активує його, заповнює і публікує за разову плату.
 
-export const PUBLISH_FEE = { amountCents: 500, currency: 'USD' } as const;
+export const PUBLISH_FEE = { amountCents: 500, currency: 'CHF' } as const;
 
 export type ShopStatus = 'inactive' | 'draft' | 'published';
 
@@ -15,9 +15,9 @@ export interface Product {
   id: string;
   title: string;
   description: string;
-  priceUAH: number;
+  priceCHF: number;
   // Нижче цієї ціни посол не торгується. Не задано — ціна фіксована.
-  minPriceUAH?: number;
+  minPriceCHF?: number;
   stock: number;
 }
 
@@ -113,7 +113,7 @@ export class Shop {
     if (gaps.length) throw new ShopError(`Бракує: ${gaps.join(', ')}`);
     if (this.status === 'published') return;
     const paid = this.receipt ?? receipt;
-    if (!paid) throw new ShopError('Публікація коштує $5');
+    if (!paid) throw new ShopError('Публікація коштує CHF 5');
     if (paid.embassy !== this.owner || paid.currency !== PUBLISH_FEE.currency || paid.amountCents < PUBLISH_FEE.amountCents) {
       throw new ShopError('Чек не підходить для оплати публікації');
     }
@@ -134,9 +134,9 @@ export class Shop {
 
 function validateProduct(p: Product): void {
   if (p.title.trim().length < 2) throw new ShopError('Назва товару надто коротка');
-  if (!Number.isInteger(p.priceUAH) || p.priceUAH <= 0) throw new ShopError('Ціна має бути цілою додатною сумою в гривнях');
-  if (p.minPriceUAH !== undefined && (!Number.isInteger(p.minPriceUAH) || p.minPriceUAH <= 0 || p.minPriceUAH > p.priceUAH)) {
-    throw new ShopError('Мінімальна ціна має бути від 1 грн до ціни товару');
+  if (!Number.isInteger(p.priceCHF) || p.priceCHF <= 0) throw new ShopError('Ціна має бути цілою додатною сумою у франках (CHF)');
+  if (p.minPriceCHF !== undefined && (!Number.isInteger(p.minPriceCHF) || p.minPriceCHF <= 0 || p.minPriceCHF > p.priceCHF)) {
+    throw new ShopError('Мінімальна ціна має бути від 1 CHF до ціни товару');
   }
   if (!Number.isInteger(p.stock) || p.stock < 0) throw new ShopError('Залишок має бути цілим числом від 0');
 }

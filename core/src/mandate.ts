@@ -10,7 +10,7 @@ export function defaultMandate(): Mandate {
     meetings: { level: 2, trustedOnly: true },
     posts: { level: 1 },
     replies: { level: 1 },
-    deals: { level: 1, maxAmountUAH: 2000 },
+    deals: { level: 1, maxAmountCHF: 200 },
     personal: { level: 3, locked: true },
     legal: { level: 3, locked: true },
   };
@@ -42,8 +42,8 @@ export function evaluate(intent: Intent, mandate: Mandate, ctx: PolicyContext): 
   if (rule.level === 1) {
     return propose('propose-level', 'Сфера в режимі «Пропонує»');
   }
-  if (rule.maxAmountUAH !== undefined && (intent.amountUAH ?? 0) > rule.maxAmountUAH) {
-    return propose('over-limit', `Сума більша за ліміт ${rule.maxAmountUAH} грн`);
+  if (rule.maxAmountCHF !== undefined && (intent.amountCHF ?? 0) > rule.maxAmountCHF) {
+    return propose('over-limit', `Сума більша за ліміт ${rule.maxAmountCHF} CHF`);
   }
   if (rule.trustedOnly && intent.counterparty && !ctx.isTrusted(intent.counterparty)) {
     return propose('outside-circle', 'Людина поза колом довіри');

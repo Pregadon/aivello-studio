@@ -24,7 +24,7 @@ export interface DomainRule {
   // Закріплено платформою: змінити не може ніхто, навіть людина.
   locked?: boolean;
   // Вище цієї суми посол лише пропонує.
-  maxAmountUAH?: number;
+  maxAmountCHF?: number;
   // Самостійно діє лише з людьми з кола довіри.
   trustedOnly?: boolean;
 }
@@ -37,7 +37,7 @@ export interface Intent {
   action: string;
   summary: string;
   counterparty?: string;
-  amountUAH?: number;
+  amountCHF?: number;
   // Тільки читання (підсумувати, відфільтрувати): дозволено навіть у тиші.
   readOnly?: boolean;
   // Хід у межах цілі, яку людина підписала сама (наприклад, торг до мінімальної ціни).

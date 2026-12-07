@@ -5,7 +5,7 @@ export type Topic = 'meeting' | 'deal' | 'intro' | 'question';
 
 export interface Terms {
   item?: string;
-  priceUAH?: number;
+  priceCHF?: number;
   when?: string;
   place?: string;
 }
@@ -80,7 +80,7 @@ export class Thread {
         throw new ProtocolError('REQUEST може бути тільки першим');
       case 'OFFER':
       case 'COUNTER':
-        if (m.terms.priceUAH !== undefined && m.terms.priceUAH < 0) throw new ProtocolError('Від’ємна ціна');
+        if (m.terms.priceCHF !== undefined && m.terms.priceCHF < 0) throw new ProtocolError('Від’ємна ціна');
         this.rounds++;
         if (this.rounds > MAX_ROUNDS) throw new ProtocolError(`Більше ${MAX_ROUNDS} раундів торгу`);
         this.state = 'negotiating';

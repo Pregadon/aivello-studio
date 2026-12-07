@@ -19,7 +19,7 @@ function sign(body: string, t: number, secret = SECRET): string {
   return `t=${t},v1=${createHmac('sha256', secret).update(`${t}.${body}`).digest('hex')}`;
 }
 
-function paidEvent(sessionId: string, embassy: string, amount = 500, currency = 'usd') {
+function paidEvent(sessionId: string, embassy: string, amount = 500, currency = 'chf') {
   return JSON.stringify({
     id: 'evt_1',
     type: 'checkout.session.completed',
@@ -51,13 +51,13 @@ async function readyShop() {
   const cmd = (c: object) => olia.manageShop(phone.sign({ embassy: 'olia', ...c } as never));
   cmd({ op: 'activate' });
   cmd({ op: 'profile', profile: { name: 'Олина майстерня', description: 'Сумки і рюкзаки зі шкіри' } });
-  cmd({ op: 'add', product: { title: 'Рюкзак', description: 'Шкіра', priceUAH: 3200, stock: 1 } });
+  cmd({ op: 'add', product: { title: 'Рюкзак', description: 'Шкіра', priceCHF: 3200, stock: 1 } });
   const checkout = () =>
     olia.startShopCheckout(phone.sign({ embassy: 'olia', op: 'checkout', successUrl: 'https://posol.app/ok', cancelUrl: 'https://posol.app/cancel' }));
   return { net, stripe, phone, olia, checkout };
 }
 
-test('Stripe: сесія оплати створюється на $5 з даними посольства', async () => {
+test('Stripe: сесія оплати створюється на CHF 5 з даними посольства', async () => {
   const { stripe, olia, checkout } = await readyShop();
   const url = await checkout();
   assert.equal(url, 'https://checkout.stripe.com/c/pay/cs_test_123');
@@ -69,7 +69,7 @@ test('Stripe: сесія оплати створюється на $5 з дани
   assert.equal(call.headers.Authorization, 'Bearer sk_test_abc');
   assert.equal(call.body.get('mode'), 'payment');
   assert.equal(call.body.get('line_items[0][price_data][unit_amount]'), '500');
-  assert.equal(call.body.get('line_items[0][price_data][currency]'), 'usd');
+  assert.equal(call.body.get('line_items[0][price_data][currency]'), 'chf');
   assert.equal(call.body.get('metadata[embassy]'), 'olia');
   assert.match(call.headers['Idempotency-Key'], /^shop-publish-[0-9a-f]{64}$/);
 });
@@ -82,7 +82,7 @@ test('Stripe: перевірений вебхук публікує магази�
   const find = (id: string) => (id === 'olia' ? olia : undefined);
   assert.equal(handleStripeWebhook(body, sign(body, now), SECRET, find, now), 'published');
   assert.equal(olia.shop.status, 'published');
-  assert.equal(olia.shop.receipt?.currency, 'USD');
+  assert.equal(olia.shop.receipt?.currency, 'CHF');
   assert.equal(handleStripeWebhook(body, sign(body, now), SECRET, find, now), 'published');
 });
 
@@ -159,7 +159,7 @@ test('Stripe: помилка API показує причину', async () => {
     ok: false, status: 400, json: async () => ({ error: { message: 'Invalid currency' } }),
   }));
   await assert.rejects(
-    () => failing.createCheckout({ embassy: 'a', amountCents: 500, currency: 'USD', productName: 'x', successUrl: 'u', cancelUrl: 'c', idempotencyKey: 'k' }),
+    () => failing.createCheckout({ embassy: 'a', amountCents: 500, currency: 'CHF', productName: 'x', successUrl: 'u', cancelUrl: 'c', idempotencyKey: 'k' }),
     /Invalid currency/,
   );
 });

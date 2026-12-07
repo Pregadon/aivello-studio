@@ -13,7 +13,20 @@ import type { Signed } from './seal.ts';
 import type { Product, Receipt, ShopProfile, ShopStatus } from './shop.ts';
 import type { Intent, Mandate } from './types.ts';
 
-export const STATE_VERSION = 1;
+// v2: усі суми в CHF (поля *CHF замість *UAH).
+export const STATE_VERSION = 2;
+
+// Стан v1 зберігав суми в гривнях (поля *UAH). Перейменовуємо ключі; числа лишаються як є,
+// тож старі тестові ціни й ліміти після міграції варто переглянути.
+function migrateV1(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(migrateV1);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).map(([k, v]) => [k.endsWith('UAH') ? `${k.slice(0, -3)}CHF` : k, migrateV1(v)]),
+    );
+  }
+  return value;
+}
 
 
 export interface ThreadSnapshot {
@@ -98,6 +111,7 @@ export function snapshotEmbassy(e: Embassy): EmbassyState {
 export type RestoreOptions = Omit<EmbassyOptions, 'id' | 'name' | 'humanPublicKey' | 'mandate'> & { net: Switchboard };
 
 export function restoreEmbassy(raw: EmbassyState, o: RestoreOptions): Embassy {
+  if ((raw.v as number) === 1) raw = { ...(migrateV1(raw) as EmbassyState), v: STATE_VERSION };
   if (raw.v !== STATE_VERSION) throw new Error(`Невідома версія стану посольства: ${raw.v}`);
   const s = plain(raw);
   const e = new Embassy({ ...o, id: s.id, name: s.name, humanPublicKey: importPublicKey(s.humanPublicKey), mandate: s.mandate });

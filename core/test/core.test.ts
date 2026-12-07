@@ -36,9 +36,9 @@ test('рушій політик: рівні мандату дають три р�
 });
 
 test('рушій політик: ліміт суми і коло довіри переводять дію в депешу', async () => {
-  const m = { ...defaultMandate(), deals: { level: 2 as const, maxAmountUAH: 2000 } };
-  const small: Intent = { domain: 'deals', action: 'commit', summary: 'книга', amountUAH: 300 };
-  const big: Intent = { ...small, summary: 'велосипед', amountUAH: 14800 };
+  const m = { ...defaultMandate(), deals: { level: 2 as const, maxAmountCHF: 2000 } };
+  const small: Intent = { domain: 'deals', action: 'commit', summary: 'книга', amountCHF: 300 };
+  const big: Intent = { ...small, summary: 'велосипед', amountCHF: 14800 };
   assert.equal(evaluate(small, m, ctx()).verdict, 'execute');
   assert.equal(evaluate(big, m, ctx()).rule, 'over-limit');
 
@@ -103,7 +103,7 @@ test('протокол: послідовність повідомлень і м�
   const msg = (from: string, type: Message['type'], price?: number) =>
     signAs('agent', {
       id: `m${++n}`, thread: 't1', from, to: from === 'a' ? 'b' : 'a', type, topic: 'deal' as const,
-      terms: { priceUAH: price }, sentAt: new Date().toISOString(),
+      terms: { priceCHF: price }, sentAt: new Date().toISOString(),
     }, keys.privateKey);
 
   const t = new Thread(msg('a', 'REQUEST'));
@@ -115,9 +115,9 @@ test('протокол: послідовність повідомлень і м�
 });
 
 test('запобіжник торгу: хід поза межею людини блокується', async () => {
-  const goal: DealGoal = { role: 'seller', item: 'bike', targetUAH: 15500, limitUAH: 14500 };
+  const goal: DealGoal = { role: 'seller', item: 'bike', targetCHF: 15500, limitCHF: 14500 };
   assert.throws(() => enforceBounds(goal, 9000, { type: 'ACCEPT' }), BoundsError);
-  assert.throws(() => enforceBounds(goal, 14000, { type: 'COUNTER', priceUAH: 9000 }), BoundsError);
+  assert.throws(() => enforceBounds(goal, 14000, { type: 'COUNTER', priceCHF: 9000 }), BoundsError);
   assert.equal(enforceBounds(goal, 14600, { type: 'ACCEPT' }).type, 'ACCEPT');
 });
 
@@ -128,12 +128,12 @@ function setup(sellerBrain?: Brain) {
   const seller = new Embassy({ id: 'serhii', name: 'Сергій', humanPublicKey: sPhone.publicKey, net, brain: sellerBrain });
   const buyer = new Embassy({
     id: 'marko', name: 'Марко', humanPublicKey: bPhone.publicKey, net,
-    mandate: { ...defaultMandate(), deals: { level: 2, maxAmountUAH: 20000 } },
+    mandate: { ...defaultMandate(), deals: { level: 2, maxAmountCHF: 20000 } },
   });
   net.ledger.credit('marko', 20);
-  seller.listForSale(sPhone.sign({ embassy: 'serhii', goal: { role: 'seller', item: 'bike', targetUAH: 15500, limitUAH: 14500 } }));
+  seller.listForSale(sPhone.sign({ embassy: 'serhii', goal: { role: 'seller', item: 'bike', targetCHF: 15500, limitCHF: 14500 } }));
   const start = () =>
-    buyer.startPurchase(bPhone.sign({ embassy: 'marko', goal: { role: 'buyer', item: 'bike', targetUAH: 14000, limitUAH: 15000 } }), 'serhii');
+    buyer.startPurchase(bPhone.sign({ embassy: 'marko', goal: { role: 'buyer', item: 'bike', targetCHF: 14000, limitCHF: 15000 } }), 'serhii');
   return { net, sPhone, bPhone, seller, buyer, start };
 }
 
@@ -145,7 +145,7 @@ test('посол з послом: угода в межах обох цілей, 
   assert.equal(buyer.commitments.get(thread), 'committed');
   assert.equal(seller.commitments.get(thread), 'pending_human');
   const [p] = seller.proposals.values();
-  const price = p.intent.amountUAH!;
+  const price = p.intent.amountCHF!;
   assert.ok(price >= 14500 && price <= 15000, `ціна ${price} поза межами обох людей`);
 
   // Чужий підпис на рішенні не приймається.
@@ -174,7 +174,7 @@ test('зламаний мозок не може продати дешевше м
   assert.ok(seller.journal.entries.some((e) => e.rule === 'bounds'), 'запобіжник мав спрацювати');
   for (const s of net.trace) {
     if (s.payload.from === 'serhii' && s.payload.type === 'ACCEPT') {
-      assert.ok(s.payload.terms.priceUAH! >= 14500);
+      assert.ok(s.payload.terms.priceCHF! >= 14500);
     }
   }
   assert.notEqual(seller.commitments.get(thread), 'committed');
