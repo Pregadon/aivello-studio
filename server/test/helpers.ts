@@ -78,7 +78,7 @@ export function paidEvent(id: string, session: string, embassy: string, amount =
     type: 'checkout.session.completed',
     data: {
       object: {
-        id: session, payment_status: 'paid', amount_total: amount, currency: 'usd', created: Math.floor(Date.now() / 1000),
+        id: session, payment_status: 'paid', amount_total: amount, currency: 'chf', created: Math.floor(Date.now() / 1000),
         metadata: { embassy, purpose: 'shop_publish' },
       },
     },

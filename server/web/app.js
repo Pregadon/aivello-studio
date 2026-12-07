@@ -84,7 +84,7 @@ function h(tag, attrs = {}, ...kids) {
 }
 const $ = (id) => document.getElementById(id);
 const fmtTime = (iso) => new Date(iso).toLocaleString('uk-UA', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-const uah = (n) => `${Number(n).toLocaleString('uk-UA')} грн`;
+const uah = (n) => `${Number(n).toLocaleString('uk-UA')} CHF`;
 
 function banner(text, ok = false) {
   const b = $('banner');
@@ -222,16 +222,16 @@ const SCREENS = {
     for (const r of state.catalog ?? []) {
       const own = r.embassy === device.id;
       out.push(h('div', { class: 'card' },
-        h('div', { class: 'row' }, h('b', {}, r.product.title), h('span', { class: 'price' }, uah(r.product.priceUAH))),
+        h('div', { class: 'row' }, h('b', {}, r.product.title), h('span', { class: 'price' }, chf(r.product.priceCHF))),
         h('p', { class: 'why' }, `${r.shop} · ${r.product.description}`),
         own ? h('p', { class: 'why' }, 'Це твій товар.') : form([
           h('div', { class: 'two' },
-            field('Почати з, грн', 'target', { type: 'number', min: 1, required: true, value: Math.round(r.product.priceUAH * 0.85) }),
-            field('Не більше, грн', 'limit', { type: 'number', min: 1, required: true, value: r.product.priceUAH }),
+            field('Почати з, CHF', 'target', { type: 'number', min: 1, required: true, value: Math.round(r.product.priceCHF * 0.85) }),
+            field('Не більше, CHF', 'limit', { type: 'number', min: 1, required: true, value: r.product.priceCHF }),
           ),
         ], 'Доручити покупку', async ({ target, limit }) => {
-          const goal = { role: 'buyer', item: r.product.title, targetUAH: Number(target), limitUAH: Number(limit) };
-          if (goal.targetUAH > goal.limitUAH) throw new Error('Стартова ціна більша за межу');
+          const goal = { role: 'buyer', item: r.product.title, targetCHF: Number(target), limitCHF: Number(limit) };
+          if (goal.targetCHF > goal.limitCHF) throw new Error('Стартова ціна більша за межу');
           await send('/buy', { goal, seller: r.embassy });
           banner('Посол почав торг. Результат з’явиться в депеші й журналі.', true);
           await refresh();
@@ -248,7 +248,7 @@ const SCREENS = {
     out.push(h('div', { class: 'row' }, h('span', { class: s.status === 'published' ? 'tag' : 'tag h' }, statusText),
       s.feePaid ? h('span', { class: 'time' }, 'публікацію оплачено') : null));
     if (s.status === 'inactive') {
-      out.push(h('p', { class: 'sub' }, 'Магазин уже встановлений. Активуй, заповни і опублікуй за разові $5.'));
+      out.push(h('p', { class: 'sub' }, 'Магазин уже встановлений. Активуй, заповни і опублікуй за разові CHF 5.'));
       out.push(act('Активувати магазин', () => send('/shop', { op: 'activate' }), 'btn p'));
       return out;
     }
@@ -268,7 +268,7 @@ const SCREENS = {
     out.push(h('span', { class: 'label' }, 'Товари'));
     for (const p of s.products) {
       out.push(h('div', { class: 'card' },
-        h('div', { class: 'row' }, h('b', {}, p.title), h('span', { class: 'price' }, uah(p.priceUAH))),
+        h('div', { class: 'row' }, h('b', {}, p.title), h('span', { class: 'price' }, chf(p.priceCHF))),
         h('p', { class: 'why' }, `${p.description} · в наявності: ${p.stock}`),
         h('div', { class: 'actions' }, act('Прибрати', () => send('/shop', { op: 'remove', productId: p.id }))),
       ));
@@ -277,13 +277,13 @@ const SCREENS = {
       field('Назва товару', 'title', { required: true }),
       field('Опис', 'description', { required: true }),
       h('div', { class: 'two' },
-        field('Ціна, грн', 'price', { type: 'number', min: 1, required: true }),
+        field('Ціна, CHF', 'price', { type: 'number', min: 1, required: true }),
         field('Мінімум для торгу', 'min', { type: 'number', min: 1, placeholder: 'без торгу' }),
       ),
       field('Кількість', 'stock', { type: 'number', min: 1, value: 1, required: true }),
     ], 'Додати товар', async (v) => {
-      const product = { title: v.title, description: v.description, priceUAH: Number(v.price), stock: Number(v.stock) };
-      if (v.min) product.minPriceUAH = Number(v.min);
+      const product = { title: v.title, description: v.description, priceCHF: Number(v.price), stock: Number(v.stock) };
+      if (v.min) product.minPriceCHF = Number(v.min);
       await send('/shop', { op: 'add', product });
     }, 'btn'));
 
@@ -293,7 +293,7 @@ const SCREENS = {
     } else if (s.feePaid) {
       out.push(act('Опублікувати', () => send('/shop', { op: 'publish' }), 'btn p'));
     } else {
-      out.push(act('Опублікувати за $5', async () => {
+      out.push(act('Опублікувати за CHF 5', async () => {
         const back = `${location.origin}/`;
         const r = await send('/shop/checkout', { op: 'checkout', successUrl: `${back}?paid=1`, cancelUrl: `${back}?paid=0` });
         if (r.checkoutUrl) location.href = r.checkoutUrl;
@@ -317,7 +317,7 @@ const SCREENS = {
         render();
       });
       const extra = [
-        rule.maxAmountUAH !== undefined ? `ліміт ${uah(rule.maxAmountUAH)}` : null,
+        rule.maxAmountCHF !== undefined ? `ліміт ${chf(rule.maxAmountCHF)}` : null,
         rule.trustedOnly ? 'лише коло довіри' : null,
         rule.locked ? 'закріплено платформою' : null,
       ].filter(Boolean).join(' · ');

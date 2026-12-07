@@ -51,7 +51,7 @@ npm start                                        # PORT=8080 за замовчу
 | `GET /v1/embassies/:id` | токен читання | Мандат, магазин, депеша, рішення, що чекають |
 | `GET /v1/embassies/:id/journal?since=ISO` | токен читання | Журнал дій посла |
 | `POST /v1/embassies/:id/shop` | `Signed<ShopCommand>` | activate, profile, add, update, remove, publish, unpublish |
-| `POST /v1/embassies/:id/shop/checkout` | `Signed<{op:"checkout", successUrl, cancelUrl}>` | Повертає `checkoutUrl` на оплату $5 (або публікує, якщо вже сплачено) |
+| `POST /v1/embassies/:id/shop/checkout` | `Signed<{op:"checkout", successUrl, cancelUrl}>` | Повертає `checkoutUrl` на оплату CHF 5 (або публікує, якщо вже сплачено) |
 | `POST /v1/embassies/:id/decisions` | `Signed<{proposal, approve}>` | Рішення людини з депеші |
 | `POST /v1/embassies/:id/mandate` | `Signed<MandateChange>` | Зміна мандату |
 | `POST /v1/embassies/:id/quiet` | `Signed<{quiet}>` | Режим тиші |
@@ -71,7 +71,7 @@ TEST_DATABASE_URL=postgres://…/posol_test npm test  # плюс справжн�
 
 ## Вебзастосунок
 
-`server/web/` — застосунок без збірки й залежностей, сервер роздає його з `/`. Вкладки: депеша з рішеннями, ринок (пошук і доручення покупки), магазин (активація, товари, оплата $5), мандат, журнал.
+`server/web/` — застосунок без збірки й залежностей, сервер роздає його з `/`. Вкладки: депеша з рішеннями, ринок (пошук і доручення покупки), магазин (активація, товари, оплата CHF 5), мандат, журнал.
 
 Ключ людини (Ed25519) створюється в браузері через WebCrypto як неекспортований і зберігається в IndexedDB. Сервер бачить лише публічний ключ і підписані документи. Якщо стерти дані браузера, доступ до посольства зникне: відновлення ключа ще немає.
 

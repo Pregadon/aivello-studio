@@ -17,7 +17,7 @@ test('PostgreSQL: магазин, оплата і перезапуск', { skip:
   assert.equal((await s.call('POST', '/v1/embassies', olia.register())).status, 201);
   await s.call('POST', '/v1/embassies/olia/shop', olia.sign({ op: 'activate' }));
   await s.call('POST', '/v1/embassies/olia/shop', olia.sign({ op: 'profile', profile: { name: 'Олина майстерня', description: 'Сумки і рюкзаки зі шкіри' } }));
-  const add = olia.sign({ op: 'add', product: { title: 'Рюкзак', description: 'Шкіра', priceUAH: 3200, stock: 1 } });
+  const add = olia.sign({ op: 'add', product: { title: 'Рюкзак', description: 'Шкіра', priceCHF: 3200, stock: 1 } });
   await s.call('POST', '/v1/embassies/olia/shop', add);
   const co = await s.call('POST', '/v1/embassies/olia/shop/checkout', olia.sign({ op: 'checkout', successUrl: 'https://x/ok', cancelUrl: 'https://x/no' }));
   assert.ok(co.body.checkoutUrl);
