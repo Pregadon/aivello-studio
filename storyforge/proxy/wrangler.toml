@@ -1,0 +1,12 @@
+name = "storyforge-proxy"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+
+[vars]
+ALLOWED_ORIGIN = ""        # напр. "https://studio.aivello.ch" — обовʼязково задайте в продакшні
+MAX_TOKENS_CAP = "6000"
+RATE_LIMIT_PER_MIN = "20"
+# Секрети (НЕ в цей файл):
+#   npx wrangler secret put OPENROUTER_KEY
+#   npx wrangler secret put VIDEO_KEY
+#   npx wrangler secret put VIDEO_ENDPOINT
