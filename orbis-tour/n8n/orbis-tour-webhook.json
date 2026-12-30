@@ -1,0 +1,56 @@
+{
+  "name": "Orbis Tour — заявки та події",
+  "nodes": [
+    {
+      "parameters": { "httpMethod": "POST", "path": "orbis-tour", "responseMode": "responseNode", "options": { "allowedOrigins": "*" } },
+      "id": "wh", "name": "Webhook", "type": "n8n-nodes-base.webhook", "typeVersion": 2, "position": [0, 0], "webhookId": "orbis-tour"
+    },
+    {
+      "parameters": {
+        "rules": { "values": [
+          { "conditions": { "options": { "caseSensitive": true, "typeValidation": "loose" }, "combinator": "and",
+            "conditions": [ { "leftValue": "={{ $json.body.type }}", "rightValue": "lead", "operator": { "type": "string", "operation": "equals" } } ] }, "renameOutput": true, "outputKey": "lead" },
+          { "conditions": { "options": { "caseSensitive": true, "typeValidation": "loose" }, "combinator": "and",
+            "conditions": [ { "leftValue": "={{ $json.body.type }}", "rightValue": "lead", "operator": { "type": "string", "operation": "notEquals" } } ] }, "renameOutput": true, "outputKey": "event" }
+        ] }, "options": {}
+      },
+      "id": "sw", "name": "Lead or event", "type": "n8n-nodes-base.switch", "typeVersion": 3, "position": [240, 0]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": { "__rl": true, "mode": "url", "value": "PASTE_GOOGLE_SHEET_URL" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Leads" },
+        "columns": { "mappingMode": "defineBelow", "value": {
+          "ts": "={{ $json.body.ts }}", "tour": "={{ $json.body.tour }}", "scene": "={{ $json.body.scene }}",
+          "name": "={{ $json.body.name }}", "email": "={{ $json.body.email }}", "phone": "={{ $json.body.phone }}",
+          "message": "={{ $json.body.message }}", "consent": "={{ $json.body.consent }}", "page": "={{ $json.body.page }}" } },
+        "options": {}
+      },
+      "id": "gs1", "name": "Sheet: Leads", "type": "n8n-nodes-base.googleSheets", "typeVersion": 4.5, "position": [480, -100]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": { "__rl": true, "mode": "url", "value": "PASTE_GOOGLE_SHEET_URL" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Events" },
+        "columns": { "mappingMode": "defineBelow", "value": {
+          "ts": "={{ $json.body.ts }}", "type": "={{ $json.body.type }}", "tour": "={{ $json.body.tour }}",
+          "scene": "={{ $json.body.scene }}", "hotspot": "={{ $json.body.hotspot }}", "kind": "={{ $json.body.kind }}" } },
+        "options": {}
+      },
+      "id": "gs2", "name": "Sheet: Events", "type": "n8n-nodes-base.googleSheets", "typeVersion": 4.5, "position": [480, 100]
+    },
+    {
+      "parameters": { "respondWith": "json", "responseBody": "={\"ok\":true}", "options": {} },
+      "id": "rs", "name": "Respond", "type": "n8n-nodes-base.respondToWebhook", "typeVersion": 1.1, "position": [720, 0]
+    }
+  ],
+  "connections": {
+    "Webhook": { "main": [[{ "node": "Lead or event", "type": "main", "index": 0 }]] },
+    "Lead or event": { "main": [[{ "node": "Sheet: Leads", "type": "main", "index": 0 }], [{ "node": "Sheet: Events", "type": "main", "index": 0 }]] },
+    "Sheet: Leads": { "main": [[{ "node": "Respond", "type": "main", "index": 0 }]] },
+    "Sheet: Events": { "main": [[{ "node": "Respond", "type": "main", "index": 0 }]] }
+  },
+  "settings": { "executionOrder": "v1" }
+}
