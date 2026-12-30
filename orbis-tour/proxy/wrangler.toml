@@ -4,7 +4,7 @@ compatibility_date = "2025-06-01"
 
 [vars]
 # Через кому: https://tour.client.ch,https://aivello.ch  ("*" = будь-хто)
-ALLOWED_ORIGINS = "*"
+ALLOWED_ORIGINS = "https://orbis-tour.vercel.app,https://orbis-tour-aivellostudio-4202.vercel.app"
 
 [[durable_objects.bindings]]
 name = "ROOMS"
